@@ -54,7 +54,7 @@ Better Paseo 的设置里开启看板后，侧边栏顶部（新建工作区、�
 | 累计耗时 | | 未做 |
 | 标为已读、归档、取消归档 | 已做（标为已读走插件服务端的 daemon 连接，取消归档走 CLI，见「操作」） | |
 | 追加一条指令 | | 未做 |
-| 多 host 聚合 | | 未做 |
+| 多 host 聚合 | 已做：应用连接的其他机器的 agent 混在同一看板，可打开、处理权限请求和归档，见「其他机器」 | 其他机器卡片上的停止、标为已读等经插件服务端的操作 |
 | provider 内部的 subagent（Claude Code 的 Agent 工具、Codex、OMP 和 Pi 自己的） | 已做：运行中及最近结束的画成只读虚线卡片，见「父子 agent 关联」 | |
 | 在看板上改模型、模式、思考等级 | 不做 | 不做 |
 
@@ -364,6 +364,16 @@ agent 分几路请求，避免一次拉全 340 个 agent 的完整快照；works
 
 各路 agent 结果按 agent id 合并去重，再用「泳道定义」里的规则归列。协议包不在插件客户端的模块白名单里，`deriveAgentStateBucket` 约 20 行，照抄一份，并用测试和协议版本对齐。
 
+### 其他机器
+
+`board.otherHosts`（默认开）打开时，看板用插件 SDK 的 `useHosts()` 列出应用连接的机器（去掉 `props.host.id` 本机），对在线的机器用 `getPaseoClient(serverId)` 借到它的 `PaseoApi`，按上面同样的几路订阅建一个 store（`client/tasks/data/other-hosts.ts`、`hostTasksSource`）。这个 store 不调用插件服务端的 loader（`createStore` 的 `pluginServer: false`）：本机插件服务端不认识别的机器的 agent，问了会把本机的记录混进去。所以那台机器不必安装 Better Paseo。
+
+各机器的卡片带 `host`（机器 id、名称、是否断开），在本机的可用性检查之后并入同一组泳道，用同一个 `laneCompare` 排序；同一个 agent id 出现在两台机器时保留本机的卡片。卡片的标签行里显示机器名称标签（`Server` 图标，颜色由机器 id 决定，见 `hostPillColors`），筛选多一个「机器」（URL 参数 `host`，本机记为 `this`），只在看板上有其他机器的卡片时出现。
+
+其他机器的卡片上：打开调用 `navigation.openAgent({ agentId, serverId })`；权限请求和归档调用那台机器的 `PaseoApi`；问题请求打开 tab，不弹对话框。经本机插件服务端的操作和数据不提供：停止、标为已读和未读、取消归档、改标题和自动标题、关闭错误、provider subagent、上一轮耗时、运行中的 token 数、按对话内容搜索。详情里的首条消息、最后回复和待办从那台机器读取。
+
+机器断开时保留最后读到的卡片，变灰并去掉所有操作，机器标签的图标换成断开图标（`Unplug`）；重新连接后 `getPaseoClient` 返回新的 API，看板换用新的 store。本机断开时 Paseo 会重新加载插件，这份记录随之清空。侧边栏计数只算本机。
+
 为了让看板一打开就有内容，指针在侧边栏入口上停留 80ms、入口获得焦点或被触摸时，就预先打开看板的订阅；Command Center 条目选中时也一样。看板关闭后这些订阅再保留 30 秒，方便快速重开。
 
 ### 停止任务的两步走
@@ -419,7 +429,7 @@ agent 分几路请求，避免一次拉全 340 个 agent 的完整快照；works
     - [ ] 停止后 3 秒内卡片离开运行中列，会话仍可继续发消息
     - [x] 找不到 CLI 时停止按钮隐藏，不报错（`tasks.capabilities`，有单元测试）
     - [ ] `tool` 类权限在卡片上允许后，agent 继续执行；`question` 类跳到 tab
-4. **M3 上游与增强**（部分完成）：归档、标为已读、取消归档、上一轮耗时记账、provider subagent 已做；上游 `cancel()` PR 合入后切换、追加指令、多 host 聚合、累计耗时未做。
+4. **M3 上游与增强**（部分完成）：归档、标为已读、取消归档、上一轮耗时记账、provider subagent 已做；多 host 聚合（只读加打开、权限、归档，见「其他机器」）已做；上游 `cancel()` PR 合入后切换、追加指令、累计耗时未做。
     - [ ] 上游 PR 附 QA 证据并从 RoundRedDot/paseo 发出
     - [ ] 新宿主走 `cancel()`，老宿主仍走 RPC
 

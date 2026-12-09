@@ -9,7 +9,7 @@
 A [Paseo](https://paseo.sh) plugin that redraws the chat timeline of every agent Paseo runs,
 whichever provider is behind it (Claude Code, Codex, Oh My Pi and the rest): tool calls, reasoning,
 replies, prompts, checklists and errors become compact, typed, syntax-aware rows that follow the
-active Paseo theme. It adds a **Tasks** board that lays out every agent on the host in lanes by state,
+active Paseo theme. It adds a **Tasks** board that lays out every agent on the host, and on the other machines the app is connected to, in lanes by state,
 and it is drawn for the device in your hand: a phone gets a details drawer you can pinch and a
 one-lane board you swipe through, a pad gets floating and side panels and a board with a details
 sidebar or sheet. The performance section compares timeline performance against native Paseo, with full measurements in [Performance Benchmarks](docs/performance.md).
@@ -51,7 +51,9 @@ The timeline film follows one turn on iPhone from its plan to the reply, steps t
 - **Tasks board.** Every agent on the host by state (waiting, running, to review, done and
   archived), with Paseo's label colours and project icons, Stop, Mark as read, Archive and
   permission buttons on the card, and a details view with the running turn's clock and tokens, the
-  first prompt, the last reply, subtasks and usage. See [Tasks board](#tasks-board).
+  first prompt, the last reply, subtasks and usage. Agents on the other machines connected to the
+  app join the board with their machine's name; there you can open, answer and archive them. See
+  [Tasks board](#tasks-board).
 - **Follows Paseo.** Fonts, sizes, colours and language follow the host by default; settings are
   stored on the daemon and shared by desktop, web, iOS and Android.
 - **Light on reconnect.** The client ships minified and the Tasks board loads only when it is on,
@@ -819,6 +821,20 @@ subscription, and the board's code is not fetched. On web and desktop, Cmd+Shift
 off the Mac) opens the board; the shortcut can be changed or cleared in the Tasks settings and is
 kept per device. Its options are listed under [Tasks board settings](#tasks-board-settings).
 
+### Other machines
+
+When the app is connected to more than one machine, the board also lists the agents of the other
+machines, in the same lanes and order, each card showing its machine's name in a pill of that
+machine's colour, with a **Machine** filter. The board reads them through the app's own connection to each machine, so Better Paseo
+does not have to be installed there. On those cards you can open the task's tab on its machine,
+answer a permission request and archive; a question opens the tab instead of the dialog. Stop, Mark
+read and unread, Unarchive, renaming and automatic titles, provider subtasks, the last turn's
+timing and the running token count go through Better Paseo's server on the machine that runs it, so
+they stay on that machine's own board. Search finds those cards by what the card shows, not by
+their conversation. A disconnected machine's cards stay greyed out as they last looked, with no
+actions, until it reconnects. The sidebar's counts cover this machine only. Turn it off with **Show
+tasks from other machines** in the Tasks settings.
+
 ### Cards
 
 - A card reads top to bottom: "project › workspace" with Paseo's project icon (its image, or the
@@ -1067,6 +1083,7 @@ agent API is required.
 | Board | Lane width | Default | Narrow (260–280pt), Default (300–340pt) or Wide (340–400pt) on desktop, web and tablets, the same choice as the board's lane width menu; a board too narrow for them scrolls the lanes sideways. Phones show one lane at a time and hide this option. Saved on this device only. |
 | Board | Show subtasks | On | Off, subtasks fold into their parent's card; running, waiting and failed ones keep their own card unless the parent's card is in the same lane. Saved on this device only. |
 | Board | Show all | On | The filters and the sidebar list every agent, label, project and workspace in Paseo, with 0 where the board has none, including Done and Archived. Also a switch on the toolbar. Saved on this device only. |
+| Board | Show tasks from other machines | On | Agents on the other machines connected to the app join the board; see [Other machines](#other-machines). Saved on the daemon. |
 | Reset | Restore the Tasks defaults | — | Puts the card, board and sidebar options back; the board switch and automatic titles stay. Asks for confirmation. |
 
 The Cards and Board groups each have their own reset (the Cards one also restores title lines and
