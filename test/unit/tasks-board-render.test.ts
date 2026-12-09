@@ -98,6 +98,7 @@ const paseo = vi.hoisted(() => ({
 }));
 vi.mock("@getpaseo/plugin/client", () => ({
   usePaseo: () => paseo,
+  useHosts: () => [],
   useRpc: (contract: { name: string }) => (input: { agentIds?: string[] }) => {
     if (host.rpc) return host.rpc(contract.name, input);
     return Promise.resolve(contract.name === "tasks.availability" ? { entries: input.agentIds!.map((agentId) => ({ agentId, availability: { issue: null, blocked: {} } })) } : contract.name === "settings.agent-updates" ? host.agentUpdates : contract.name === "settings.update-check" ? host.updateState : { stop: host.canStop });

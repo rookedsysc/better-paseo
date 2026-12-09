@@ -13,6 +13,8 @@ export interface SearchCoverage {
 
 export function searchTimelineEligible(card: TaskCard | undefined, cardById: (id: string) => TaskCard | undefined): boolean {
   if (!card?.autoReadTimeline || card.closed) return false;
+  // Search reads conversations through this machine's API, so other machines' cards are found by what the card shows.
+  if (card.host) return false;
   if (!card.subagent) return true;
   const parent = card.parent && cardById(card.parent.id);
   return parent?.autoReadTimeline === true && !parent.closed;

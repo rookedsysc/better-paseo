@@ -1,6 +1,6 @@
 import { filterLanes, withSubagentCards, type TasksHandle, type WorkspaceOption } from "../data";
 import { fallbackLabelColor } from "../label-colors";
-import { EMPTY_FILTERS, LANE_ORDER, type TaskCard } from "../model";
+import { EMPTY_FILTERS, LANE_ORDER, THIS_HOST_KEY, type LaneId, type LaneModel, type TaskCard } from "../model";
 import { toggleItem, type BoardDefaults, type BoardParams } from "./params";
 import { matchesSearch, searchWords } from "./search";
 import type { BoardStrings } from "./strings";
@@ -27,6 +27,8 @@ export interface FilterOptions {
   }[];
   agents: FilterOption[];
   labels: FilterOption[];
+  /** The Machine filter. Present only while the board has another machine's cards or a machine is chosen. */
+  hosts?: FilterOption[];
 }
 
 let lastOptions: { tasks: TasksHandle; params: BoardParams; options: FilterOptions } | null = null;
@@ -100,7 +102,32 @@ export function buildFilterOptions(tasks: TasksHandle, params: BoardParams): Fil
   }));
   for (const name of params.labels) if (!labels.some((label) => label.id === name)) labels.push({ id: name, label: name, color: fallbackLabelColor(name), count: 0, on: true });
 
-  return { workspaceGroups: [...groups.values()], agents, labels };
+  const hosts = hostOptions(lanes, params.hostIds ?? []);
+  return { workspaceGroups: [...groups.values()], agents, labels, ...(hosts ? { hosts } : {}) };
+}
+
+/**
+ * Counts the cards per machine, this machine first as `THIS_HOST_KEY`. With no other machine's cards
+ * and no chosen machine there is nothing to choose, so it is undefined.
+ */
+function hostOptions(lanes: Record<LaneId, LaneModel>, picked: readonly string[]): FilterOption[] | undefined {
+  const counts = new Map<string, { label: string; count: number }>([[THIS_HOST_KEY, { label: THIS_HOST_KEY, count: 0 }]]);
+  for (const lane of LANE_ORDER) {
+    for (const card of lanes[lane].cards) {
+      const id = card.host?.id ?? THIS_HOST_KEY;
+      const entry = counts.get(id) ?? { label: card.host?.label ?? id, count: 0 };
+      entry.count += 1;
+      counts.set(id, entry);
+    }
+  }
+  for (const id of picked) if (!counts.has(id)) counts.set(id, { label: id, count: 0 });
+  if (counts.size < 2) return undefined;
+  return [...counts].map(([id, { label, count }]) => ({ id, label, count, on: picked.includes(id) }));
+}
+
+/** A Machine filter option's display name. This machine is called "This machine". */
+export function hostOptionLabel(option: Pick<FilterOption, "id" | "label">, strings: BoardStrings): string {
+  return option.id === THIS_HOST_KEY ? strings.otherHosts.thisMachine : option.label;
 }
 
 /** A project as one filter option: on while every one of its workspaces is picked. */
@@ -274,6 +301,12 @@ export function activeChips(params: BoardParams, defaults: BoardDefaults, option
       group: "agent" as const,
       clear: (p: BoardParams) => ({ ...p, providers: toggleItem(p.providers, id) }),
     })),
+    ...(params.hostIds ?? []).map((id) => ({
+      key: `host:${id}`,
+      kind: strings.otherHosts.filter,
+      value: hostOptionLabel({ id, label: name(options.hosts ?? [], id) }, strings),
+      clear: (p: BoardParams) => ({ ...p, hostIds: toggleItem(p.hostIds ?? [], id) }),
+    })),
   ];
   if (params.hideSubtasks ?? defaults.hideSubtasks) chips.push({ key: "sub", kind: "", value: strings.hideSubtasks, clear: (p) => ({ ...p, hideSubtasks: false }) });
   if (params.query.trim()) chips.push({ key: "q", kind: strings.searchContains, value: `「${params.query.trim()}」`, clear: (p) => ({ ...p, query: "" }) });
@@ -391,7 +424,8 @@ function groupLabel(kind: ChipGroupKind, chips: readonly ActiveChip[], strings: 
 
 /** "Clear filters": no selections, switches and window back to the settings. */
 export function clearedParams(params: BoardParams): BoardParams {
-  return { ...params, query: "", workspaceIds: [], providers: [], labels: [], hideSubtasks: null, doneWindow: null };
+  const { hostIds: _clearedHostIds, ...kept } = params;
+  return { ...kept, query: "", workspaceIds: [], providers: [], labels: [], hideSubtasks: null, doneWindow: null };
 }
 
 /** What a card's menu can filter the board to: its agent, its workspace or its project. */

@@ -537,6 +537,19 @@ export function TasksSettingsPanel({ look, theme, side, hostId }: { look: PageLo
         }
         look={look}
       />
+      <SettingRow
+        title={strings.showOtherHosts}
+        description={<SettingsTips items={strings.showOtherHostsTips} look={look} />}
+        control={
+          <Toggle
+            value={values.board.otherHosts}
+            onChange={(next) => void commit({ ...values, board: { ...values.board, otherHosts: next } })}
+            label={strings.showOtherHosts}
+            look={look}
+          />
+        }
+        look={look}
+      />
       <ModuleResetRow
         module={strings.boardTitle}
         strings={strings}

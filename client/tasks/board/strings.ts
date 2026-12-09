@@ -155,6 +155,13 @@ const en = {
     hint: (on: boolean): string => (on ? "Includes groups with no tasks on the board" : "Hides groups with no tasks on the board"),
     saveFailed: "Couldn't save the empty groups setting",
   },
+  /** Cards read from other machines: the machine filter, the name on the card, and a lost connection. */
+  otherHosts: {
+    filter: "Machine",
+    thisMachine: "This machine",
+    offline: "Disconnected",
+    disconnected: (label: string): string => `${label} is disconnected`,
+  },
   /** The desktop bars' hover tips, shown under a control a pointer rests on. */
   tips: {
     project: "Filter by project",
@@ -342,6 +349,12 @@ const zh: typeof en = {
     sheetLabel: (on) => (on ? "显示全部" : "仅显示有任务的分组"),
     hint: (on) => (on ? "包含看板上没有任务的分组" : "隐藏看板上没有任务的分组"),
     saveFailed: "数量为 0 的分组设置没有保存成功",
+  },
+  otherHosts: {
+    filter: "机器",
+    thisMachine: "本机",
+    offline: "已断开",
+    disconnected: (label) => `${label} 已断开连接`,
   },
   tips: {
     project: "按项目筛选",

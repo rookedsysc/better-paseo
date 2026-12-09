@@ -104,6 +104,19 @@ export function branchPillColors(tokens: TaskTokens): AgentPillColors {
   return { background: mix(tokens.card.background, tokens.branch, tokens.isDark ? 0.14 : 0.08), text: tokens.foreground, icon: tokens.branch };
 }
 
+/**
+ * Hues for another machine's pill, kept away from the branch blue. A machine
+ * keeps its hue across renders and restarts because it comes from its id.
+ */
+const HOST_HUES = ["#0d9488", "#7c3aed", "#ea580c", "#db2777", "#16a34a", "#ca8a04"] as const;
+
+/** Another machine's pill: a tinted pill in the hue its id picks from `HOST_HUES`. */
+export function hostPillColors(tokens: TaskTokens, hostId: string): AgentPillColors {
+  let hash = 0;
+  for (const char of hostId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return tintedPillColors(tokens, HOST_HUES[hash % HOST_HUES.length]!);
+}
+
 /** The neutral borderless pill: the foreground at 6%, a foreground label and a muted icon. */
 export function neutralPillColors(tokens: TaskTokens, icon: string = tokens.foreground): AgentPillColors {
   return { background: mix(tokens.card.background, tokens.foreground, 0.06), text: tokens.foreground, icon };

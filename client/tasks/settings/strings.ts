@@ -62,6 +62,8 @@ export interface TasksSettingsStrings {
   showEmptyGroups: string;
   showEmptyGroupsHint: string;
   showEmptyGroupsTips: ReadonlyArray<{ label: string; text: string }>;
+  showOtherHosts: string;
+  showOtherHostsTips: ReadonlyArray<{ label: string; text: string }>;
   laneWidth: string;
   /** Says the phone ignores it: there one lane fills the screen. */
   laneWidthHint: string;
@@ -153,6 +155,12 @@ export const TASKS_SETTINGS_STRINGS: Readonly<Record<TasksLanguage, TasksSetting
     showEmptyGroups: "Show all",
     showEmptyGroupsTips: [{ label: "Visibility", text: "The filters and the sidebar list every Agent, label, project and workspace in Paseo, with 0 where the board has none, including Done and Archived." }, { label: "Storage", text: "Saved on this device only." }],
     showEmptyGroupsHint: "The filters and the sidebar list every Agent, label, project and workspace in Paseo, with 0 where the board has none, including Done and Archived. Saved on this device only.",
+    showOtherHosts: "Show tasks from other machines",
+    showOtherHostsTips: [
+      { label: "Board", text: "Tasks on the other machines connected to this app join the board, each with its machine's name. A disconnected machine's tasks stay greyed out as they last looked." },
+      { label: "Actions", text: "On those tasks you can open, answer and archive. Stop, Mark read, Unarchive, titles and subtasks stay on that machine's own board." },
+      { label: "Storage", text: "Saved on the daemon and shared by every client connected to it." },
+    ],
     laneWidth: "Lane width",
     laneWidthHint: "Saved on this device only. On desktop, web and tablets. Phones show one lane at a time.",
     laneWidths: { narrow: "Narrow", default: "Default", wide: "Wide" },
@@ -240,6 +248,12 @@ export const TASKS_SETTINGS_STRINGS: Readonly<Record<TasksLanguage, TasksSetting
     showEmptyGroups: "显示全部",
     showEmptyGroupsTips: [{ label: "显示范围", text: "筛选菜单和侧栏也显示看板上没有任务的 Agent、标签、项目和工作区，已完成和已归档计入。" }, { label: "保存位置", text: "仅保存在当前设备。" }],
     showEmptyGroupsHint: "筛选菜单和侧栏也显示看板上没有任务的 Agent、标签、项目和工作区，已完成和已归档计入。仅保存在当前设备。",
+    showOtherHosts: "显示其他机器的任务",
+    showOtherHostsTips: [
+      { label: "看板", text: "这个应用连接的其他机器上的任务也会出现在看板上，并标出机器名称。断开连接的机器保留任务最后的样子，显示为灰色。" },
+      { label: "操作", text: "这些任务可以打开、回答和归档。停止、标为已读、取消归档、标题和子任务请到那台机器自己的看板。" },
+      { label: "保存位置", text: "保存在 daemon 上，连接它的所有客户端共用。" },
+    ],
     laneWidth: "泳道宽度",
     laneWidthHint: "用于桌面和非手机布局；仅保存在当前设备。",
     laneWidths: { narrow: "紧凑", default: "默认", wide: "宽松" },

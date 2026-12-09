@@ -855,12 +855,14 @@ const ARCHIVE_TIMEOUT_MS = 15_000;
 export function useArchiveControl(options: {
   paseo: PaseoApi;
   toast?: Pick<ReturnType<typeof useToast>, "error">;
+  /** For an agent on another machine's card, that machine's API, or null when it is disconnected. When undefined, `paseo` is used. */
+  apiFor?: (agentId: string) => PaseoApi | null | undefined;
 }): ArchiveControl {
   const hostToast = useToast();
   const language = useTasksLanguage();
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
-  const latest = useRef({ paseo: options.paseo, toast: options.toast ?? hostToast, language });
-  latest.current = { paseo: options.paseo, toast: options.toast ?? hostToast, language };
+  const latest = useRef({ paseo: options.paseo, toast: options.toast ?? hostToast, language, apiFor: options.apiFor });
+  latest.current = { paseo: options.paseo, toast: options.toast ?? hostToast, language, apiFor: options.apiFor };
   const pendingRef = useRef(new Set<string>());
   const mountedRef = useRef(false);
 
@@ -887,9 +889,13 @@ export function useArchiveControl(options: {
       setPending(agentId, true);
       const timeoutMessage = zh ? "归档请求没有响应。" : "The archive request did not answer.";
       const progress = { detached: 0, archived: 0 };
-      const request = scope
-        ? archiveScope(latest.current.paseo, agentId, scope, progress)
-        : withTimeout(Promise.resolve().then(() => latest.current.paseo.agents.ref(agentId).archive()), ARCHIVE_TIMEOUT_MS, timeoutMessage);
+      const target = latest.current.apiFor?.(agentId);
+      const api = target === undefined ? latest.current.paseo : target;
+      const request = api === null
+        ? Promise.reject(new Error(zh ? "这台机器已断开连接" : "That machine is disconnected"))
+        : scope
+          ? archiveScope(api, agentId, scope, progress)
+          : withTimeout(Promise.resolve().then(() => api.agents.ref(agentId).archive()), ARCHIVE_TIMEOUT_MS, timeoutMessage);
       void request
         .catch((error: unknown) => {
           if (!mountedRef.current) return;

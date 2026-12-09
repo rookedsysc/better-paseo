@@ -87,6 +87,9 @@ const en = {
   subagent: "A subtask inside this task's session, with no tab of its own",
   /** A provider subagent's own card: read-only, opening its parent's tab. */
   subagentCard: "A subtask inside its parent's session: read-only, with no tab of its own, so it opens its parent's",
+  /** Tip for the machine name shown before another machine's card title. */
+  otherHostCard: (label: string): string => `A task on ${label}: open, answer and archive it here; other actions are on that machine's board`,
+  otherHostOffline: (label: string): string => `${label} is disconnected: this is how the task looked last`,
   more: (count: number) => `${count} more`,
   showFewer: "Show fewer",
   context: "Context",
@@ -349,6 +352,8 @@ const zh: CardStrings = {
   subagentLabel: "会话内",
   subagent: "本任务会话里的子任务，没有自己的 tab",
   subagentCard: "父任务会话里的子任务，只读，没有自己的 tab，打开的是父任务的 tab",
+  otherHostCard: (label) => `${label} 上的任务：可以在这里打开、回答和归档，其他操作请到那台机器的看板`,
+  otherHostOffline: (label) => `${label} 已断开连接：这是任务最后的状态`,
   more: (count) => `还有 ${count} 条`,
   showFewer: "收起",
   context: "上下文",
