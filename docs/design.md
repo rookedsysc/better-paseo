@@ -1034,6 +1034,11 @@ apply to all three.
   bands of the current card fill (`META_FADE`), rather than ending in an ellipsis. Show the fade
   only when text no longer fits; keep the archived tag outside it with a 6 pt gap. Without a
   meta-row ring, keep tail ellipsis. The parent link gives up width before project/workspace text.
+- A card from another machine (`card.host`) carries its machine's name as a pill in the pill row,
+  after the branch, with a `Server` icon. The pill is tinted (`tintedPillColors`) in a hue picked
+  from the machine id (`hostPillColors`, `HOST_HUES`), so each machine keeps one colour, kept away
+  from the branch blue. While that machine is disconnected the pill leads with `Unplug` instead and
+  the whole card draws at 0.55 opacity (`OFFLINE_CARD_STYLE`).
 - Every card with a parent, provider subagents included, carries a decorative top-right dot:
   diameter 3.5, centre 8.75 from the top and right, leaving 7 clear to each straight border
   (`CornerMark`, `MARK_DOT`). Its colour follows [Data colours](#data-colours); it takes no

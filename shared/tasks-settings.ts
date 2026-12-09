@@ -178,8 +178,13 @@ export const tasksSettingsSchema = z.object({
        * list only those with a card (or picked). On by default.
        */
       showEmptyGroups: flag(true),
+      /**
+       * Mixes the tasks of the other machines connected to the app into this board. On by default.
+       * Off asks no other machine anything.
+       */
+      otherHosts: flag(true),
     })
-    .catch({ doneWindow: "7d", hideSubtasks: false, laneWidth: "default", showArchived: true, showEmptyGroups: true }),
+    .catch({ doneWindow: "7d", hideSubtasks: false, laneWidth: "default", showArchived: true, showEmptyGroups: true, otherHosts: true }),
   sidebar: z.object({ count: z.enum(SIDEBAR_COUNTS).catch("all") }).catch({ count: "all" }),
 });
 

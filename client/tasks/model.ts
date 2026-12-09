@@ -217,9 +217,23 @@ export interface TaskChild {
   waitingOnSubtasks?: boolean;
 }
 
+/** The Machine filter key for the machine that opened the board. Filters are remembered per machine, so a fixed value is enough. */
+export const THIS_HOST_KEY = "this";
+
+/** Where a card read from another machine came from. Absent on this machine's cards. */
+export interface TaskHost {
+  /** The id the Paseo app gives that machine (`serverId`). */
+  id: string;
+  /** The machine's name as the app shows it. */
+  label: string;
+  /** Disconnected: the card shows how it was last read. */
+  offline: boolean;
+}
+
 export interface TaskCard {
   availability?: TaskAvailability;
   id: string;
+  host?: TaskHost;
   /** A new agent created by a Paseo schedule. */
   scheduled?: boolean;
   /** The agent's title, else a fallback such as the first prompt line or "Untitled". */
@@ -334,6 +348,8 @@ export interface BoardFilters {
   workspaceIds: string[];
   providers: string[];
   labels: string[];
+  /** The Machine filter. Empty or absent filters nothing; this machine is `THIS_HOST_KEY`. */
+  hostIds?: string[];
   hideSubtasks: boolean;
 }
 

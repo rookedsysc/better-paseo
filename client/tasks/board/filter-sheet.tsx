@@ -16,13 +16,13 @@ import { SwitchTrack } from "../../ui/switch-track";
 import { useSwitchSpace } from "../../ui/use-switch-space";
 import { useReducedMotion } from "../../ui/use-reduced-motion";
 import { easing } from "../../ui/tokens/motion";
-import { clearedParams, emptyGroupsIcon, searchWorkspaceGroups, shownFilterOptions, toggleProject, type FilterOption, type FilterOptions } from "./filter-options";
+import { clearedParams, emptyGroupsIcon, hostOptionLabel, searchWorkspaceGroups, shownFilterOptions, toggleProject, type FilterOption, type FilterOptions } from "./filter-options";
 import { matchesSearch, searchWords } from "./search";
 import { iconlessProjects, useRequestProjectIcons } from "./project-icons";
 import { detailScrollProps } from "../cards/detail-scrollbar";
 import { useLaneScrollbar } from "./lane-scrollbar";
 import { resolveBoardParams, toggleItem } from "./params";
-import { SORT_GROUPS, SORT_ICONS, sortDirectionIcon, sortDirections } from "./board-menus";
+import { HOST_FILTER_ICON, SORT_GROUPS, SORT_ICONS, sortDirectionIcon, sortDirections } from "./board-menus";
 import { sameSort, type BoardSort, type SortKey } from "./sort";
 import { sortOrderLabel } from "./strings";
 import type { BoardController } from "./use-board";
@@ -187,6 +187,21 @@ export function FilterSheetBody(props: {
               ))}
             </ChipWrap>
           </CollapsibleGroup>
+          {options.hosts ? (
+            <CollapsibleGroup title={strings.otherHosts.filter} icon={HOST_FILTER_ICON} theme={theme} testID="filter-sheet-hosts">
+              <ChipWrap>
+                {options.hosts.map((host) => (
+                  <Chip
+                    key={host.id}
+                    option={{ ...host, label: hostOptionLabel(host, strings) }}
+                    theme={theme}
+                    pill={props.phone}
+                    onPress={() => setParams((p) => ({ ...p, hostIds: toggleItem(p.hostIds ?? [], host.id) }))}
+                  />
+                ))}
+              </ChipWrap>
+            </CollapsibleGroup>
+          ) : null}
           <CollapsibleGroup title={strings.labels} icon="Tag" theme={theme} testID="filter-sheet-labels">
             {shown.labels.length === 0 ? <Muted text={strings.noOptions} theme={theme} /> : null}
             <ChipWrap>

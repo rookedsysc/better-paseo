@@ -13,6 +13,7 @@ import { usePressCue } from "../cards/action-pressable";
 import { TaskCardView, taskTokens, type CardCallbacks } from "../cards";
 import { panelChrome } from "../cards/panel";
 import { useTodoSummary } from "../data/todo-summary";
+import { cardApi } from "../data/other-hosts";
 import { searchTimelineEligible } from "../data/search-first-prompts";
 import { SpinnerRing } from "../cards/status-icon";
 import { tipProps } from "../cards/card-hints";
@@ -509,7 +510,8 @@ const noSubscription = () => () => {};
 
 const CardCellView = memo(function CardCellView(props: CardCellViewProps) {
   const { card, register, query, searchStatus } = props;
-  const todo = useTodoSummary(props.paseo, card.id, props.todoOn, !props.copy, card.autoReadTimeline === true);
+  // Another machine's card reads its todos from that machine's conversation.
+  const todo = useTodoSummary(props.paseo ? cardApi(props.paseo, card) ?? undefined : undefined, card.id, props.todoOn, !props.copy, card.autoReadTimeline === true);
   const searchPrompt = useSyncExternalStore(
     query ? searchStatus.subscribe : noSubscription,
     () => query ? searchStatus.prompt(card) : undefined,

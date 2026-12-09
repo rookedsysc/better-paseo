@@ -26,7 +26,7 @@ import { resolveTasksLanguage } from "../i18n";
 import { fallbackLabelColor } from "../label-colors";
 import { subagentModel, subagentType } from "../subagent-type";
 import { matchesTaskSearch } from "./search";
-import { LANE_ORDER, isHistoryLane, settledAt, type BoardCounts, type BoardFilters, type LaneId, type LaneModel, type TaskCard, type TaskChild, type TaskLabel, type TaskTiming, type TaskUsage } from "../model";
+import { LANE_ORDER, THIS_HOST_KEY, isHistoryLane, settledAt, type BoardCounts, type BoardFilters, type LaneId, type LaneModel, type TaskCard, type TaskChild, type TaskLabel, type TaskTiming, type TaskUsage } from "../model";
 
 export interface WorkspaceOption {
   id: string;
@@ -724,7 +724,7 @@ function archivedOrderAt(card: TaskCard): string {
 }
 
 /** A lane's default order: waiting and running oldest first, the rest newest first. Archived is by archive time. */
-function laneCompare(lane: LaneId): (left: TaskCard, right: TaskCard) => number {
+export function laneCompare(lane: LaneId): (left: TaskCard, right: TaskCard) => number {
   if (lane === "needs_input") return (left, right) => timestamp(left.timing.attentionAt, Number.POSITIVE_INFINITY) - timestamp(right.timing.attentionAt, Number.POSITIVE_INFINITY);
   if (lane === "running") return (left, right) => timestamp(left.timing.turnStartedAt, Number.POSITIVE_INFINITY) - timestamp(right.timing.turnStartedAt, Number.POSITIVE_INFINITY);
   if (lane === "review") return (left, right) => timestamp(right.timing.attentionAt ?? right.timing.updatedAt, Number.NEGATIVE_INFINITY) - timestamp(left.timing.attentionAt ?? left.timing.updatedAt, Number.NEGATIVE_INFINITY);
@@ -1162,7 +1162,9 @@ const stores = new WeakMap<PaseoApi, TaskStore>();
 /** Stores with a warm hold, so turning the board off can drop them all. */
 const heldStores = new Set<TaskStore>();
 
-function createStore(api: PaseoApi): TaskStore {
+function createStore(api: PaseoApi, options: StoreOptions = {}): TaskStore {
+  // Another machine's store does not ask this machine's plugin server, whose records would otherwise leak onto that machine's cards.
+  const fromPluginServer = <Loader>(loader: Loader | null): Loader | null => (options.pluginServer === false ? null : loader);
   const listeners = new Set<() => void>();
   const entries = new Map<string, AgentEntry>();
   const sourceMembers = new Map<string, Set<string>>();
@@ -2812,7 +2814,7 @@ function createStore(api: PaseoApi): TaskStore {
    * a tick so one snapshot's agents go together.
    */
   function requestLastTurnFor(agent: PaseoAgent) {
-    if (!lastTurnLoader || boardConsumers === 0) return;
+    if (!fromPluginServer(lastTurnLoader) || boardConsumers === 0) return;
     const prompt = agent.lastUserMessageAt ?? "";
     const working = agent.status === "running";
     const known = lastTurns.get(agent.id);
@@ -2851,7 +2853,7 @@ function createStore(api: PaseoApi): TaskStore {
    * `turns.last` waits for a record still being written.
    */
   function askAfterTurnEnd(agentId: string) {
-    if (!lastTurnLoader || boardConsumers === 0) return;
+    if (!fromPluginServer(lastTurnLoader) || boardConsumers === 0) return;
     const run = generation;
     setTimeout(() => {
       if (run !== generation || !entries.has(agentId)) return;
@@ -2861,7 +2863,7 @@ function createStore(api: PaseoApi): TaskStore {
   }
 
   function flushLastTurns(run: number) {
-    const loader = lastTurnLoader;
+    const loader = fromPluginServer(lastTurnLoader);
     const ids = [...lastTurnQueue];
     lastTurnQueue = new Set();
     if (!loader) return;
@@ -2954,7 +2956,7 @@ function createStore(api: PaseoApi): TaskStore {
    */
   let subagentDueAt = Number.POSITIVE_INFINITY;
   function scheduleSubagents(delay: number) {
-    if (!subagentLoader || consumers === 0) return;
+    if (!fromPluginServer(subagentLoader) || consumers === 0) return;
     const due = Date.now() + delay;
     if (subagentTimer !== null && subagentDueAt <= due) return;
     if (subagentTimer !== null) clearTimeout(subagentTimer);
@@ -2968,7 +2970,7 @@ function createStore(api: PaseoApi): TaskStore {
   }
 
   async function readSubagents(run: number) {
-    const loader = subagentLoader;
+    const loader = fromPluginServer(subagentLoader);
     if (!loader || subagentReading) return;
     subagentReading = true;
     try {
@@ -3030,7 +3032,7 @@ function createStore(api: PaseoApi): TaskStore {
 
   /** The server's inferred origins; a changed one relinks its card to the parent it names. */
   async function readOrigins(run: number) {
-    const loader = parentOriginsLoader;
+    const loader = fromPluginServer(parentOriginsLoader);
     if (!loader) return;
     try {
       const result = await loader(originsVersion);
@@ -3060,7 +3062,7 @@ function createStore(api: PaseoApi): TaskStore {
 
   /** The server's read marks; a changed one moves its card (and lets a failed parent go). */
   async function readReads(run: number) {
-    const loader = readMarksLoader;
+    const loader = fromPluginServer(readMarksLoader);
     if (!loader) return;
     try {
       const marks = await loader();
@@ -3092,7 +3094,7 @@ function createStore(api: PaseoApi): TaskStore {
 
   /** The server's unread marks; a changed one moves a done card back to review. */
   async function readUnreads(run: number) {
-    const loader = unreadMarksLoader;
+    const loader = fromPluginServer(unreadMarksLoader);
     if (!loader) return;
     try {
       const marks = await loader();
@@ -3603,7 +3605,7 @@ function createStore(api: PaseoApi): TaskStore {
    * shows on the next board. Without either, labels keep stand-in colors.
    */
   async function readLabelDefinitions(run: Run) {
-    const loader = labelDefinitionsLoader;
+    const loader = fromPluginServer(labelDefinitionsLoader);
     if (!loader) return;
     try {
       const labels = await loader();
@@ -4505,7 +4507,7 @@ function createStore(api: PaseoApi): TaskStore {
    * or older server puts the mark back.
    */
   function openedAgent(id: string): void {
-    const clearer = unreadClearer;
+    const clearer = fromPluginServer(unreadClearer);
     if (!clearer) return;
     if (unreadMarks.delete(id)) {
       batchUpdates(() => {
@@ -4564,7 +4566,7 @@ function createStore(api: PaseoApi): TaskStore {
           const settle = (icons: Map<string, ProjectIconData | null>) => {
             for (const [id, waiting] of batch) for (const done of waiting) done(icons.get(id) ?? null);
           };
-          const loader = projectIconsLoader;
+          const loader = fromPluginServer(projectIconsLoader);
           if (!loader) return settle(new Map());
           // A server that cannot read the icons leaves the generated ones: an icon is not worth a board error.
           loader([...batch.keys()]).then(
@@ -4579,7 +4581,7 @@ function createStore(api: PaseoApi): TaskStore {
 
   function requestProjectIcon(projectId: string) {
     const iconApi = api.projects as PaseoApi["projects"] & OptionalProjectIconsApi;
-    if (typeof iconApi.icon !== "function" && !projectIconsLoader) return;
+    if (typeof iconApi.icon !== "function" && !fromPluginServer(projectIconsLoader)) return;
     const revision = projects.get(projectId)?.projectIconRevision ?? null;
     const cached = projectIcons.get(projectId);
     if (cached?.revision === revision) return;
@@ -4854,10 +4856,15 @@ function createStore(api: PaseoApi): TaskStore {
   return store;
 }
 
-function getStore(api: PaseoApi): TaskStore {
+interface StoreOptions {
+  /** False for another machine's store: this machine's Better Paseo server does not know that machine's agents. */
+  pluginServer?: boolean;
+}
+
+function getStore(api: PaseoApi, options?: StoreOptions): TaskStore {
   let store = stores.get(api);
   if (!store) {
-    store = createStore(api);
+    store = createStore(api, options);
     stores.set(api, store);
   }
   return store;
@@ -4889,6 +4896,27 @@ export function useTasks(paseo: PaseoApi, options: TasksOptions, beforeRelease?:
   }, [store, paseo, options.includeDone, beforeRelease]);
   const getSnapshot = useMemo(() => () => store.getSnapshot(options), [store, options.doneWindow, options.includeDone, options.includeArchived]);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/**
+ * Subscribes to another machine's board list. The number of machines can change, so a hook cannot be called per machine;
+ * this splits what `useTasks` does into a subscribe and a snapshot function. This machine's plugin server is not asked.
+ */
+export function hostTasksSource(api: PaseoApi, options: TasksOptions): { subscribe(listener: () => void): () => void; getSnapshot(): TasksHandle } {
+  const store = getStore(api, { pluginServer: false });
+  const windowOwner = {};
+  return {
+    subscribe(listener) {
+      store.setHistoryWindow(windowOwner, options.includeDone ? options.doneWindow : undefined);
+      store.setArchivedLane(options.includeDone && options.includeArchived === true);
+      const release = store.subscribe(listener, { board: true, done: options.includeDone, historyScan: "board" });
+      return () => {
+        release();
+        store.setHistoryWindow(windowOwner, undefined);
+      };
+    },
+    getSnapshot: () => store.getSnapshot(options),
+  };
 }
 
 /**
@@ -4973,7 +5001,8 @@ export function filterLanes(lanes: Record<LaneId, LaneModel>, filters: BoardFilt
     return matchesTaskSearch(card, query, firstMessages?.get(card.id), home) &&
       (filters.workspaceIds.length === 0 || (card.location.workspaceId !== null && filters.workspaceIds.includes(card.location.workspaceId))) &&
       (filters.providers.length === 0 || filters.providers.includes(card.provider)) &&
-      (filters.labels.length === 0 || card.labels.some((label) => filters.labels.includes(label.name)));
+      (filters.labels.length === 0 || card.labels.some((label) => filters.labels.includes(label.name))) &&
+      (!filters.hostIds?.length || filters.hostIds.includes(card.host?.id ?? THIS_HOST_KEY));
   };
   const byId = new Map<string, TaskCard>();
   if (filters.hideSubtasks) for (const id of LANE_ORDER) for (const card of lanes[id].cards) byId.set(card.id, card);

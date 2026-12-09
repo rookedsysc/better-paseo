@@ -20,6 +20,7 @@ import { BrandMark, DETAIL_CARD, DetailActionBar, DetailCard, detailGutter, deta
 import { LANE_STATUS, turnRunning, type LaneId, type TaskCard } from "../model";
 import { activeStopChildren } from "../actions/stop-targets";
 import { SheetFoot, SheetScrollRoom } from "../sheet-motion";
+import { cardApi } from "../data/other-hosts";
 import { useFirstPrompt } from "../data/first-prompt";
 import { lastHumanMessageVersion, useLastHumanMessage } from "../data/last-human-message";
 import { lastMessageVersion, useLastMessage } from "../data/last-message";
@@ -100,10 +101,11 @@ function detailActions(board: BoardController, card: TaskCard) {
     submitQuestions: board.submitQuestions,
     questionDialog: board.questionDialog,
     onPermission: (button: Parameters<NonNullable<typeof board.callbacks.onPermission>>[1]) => board.callbacks.onPermission?.(card, button),
-    unarchive: board.unarchive.available ? board.unarchive : null,
+    // Another machine's card takes no unarchive or read marks: those go through this machine's plugin server.
+    unarchive: board.unarchive.available && !card.host ? board.unarchive : null,
     archive: board.archive,
-    markRead: board.read.available ? board.read : null,
-    markUnread: board.unread ?? null,
+    markRead: board.read.available && !card.host ? board.read : null,
+    markUnread: card.host ? null : board.unread ?? null,
   };
 }
 
@@ -311,8 +313,8 @@ function SidebarCardMenu(props: { board: BoardController; card: TaskCard; theme:
     children: canStop && card.stoppable ? children : 0,
     childrenOnly: !card.stoppable,
     read: !canStop && card.readable && callbacks.onRead && !board.read.pending(card.id) ? () => callbacks.onRead?.(card) : undefined,
-    unread: card.lane === "done" && !card.archived && !card.subagent && callbacks.onUnread && !board.unread?.pending(card.id) ? () => callbacks.onUnread?.(card) : undefined,
-    unarchive: card.archived === "agent" && callbacks.onUnarchive && !board.unarchive.pending(card.id) ? () => callbacks.onUnarchive?.(card.id) : undefined,
+    unread: card.lane === "done" && !card.archived && !card.subagent && !card.host && callbacks.onUnread && !board.unread?.pending(card.id) ? () => callbacks.onUnread?.(card) : undefined,
+    unarchive: card.archived === "agent" && !card.host && callbacks.onUnarchive && !board.unarchive.pending(card.id) ? () => callbacks.onUnarchive?.(card.id) : undefined,
     archive: archivable(card) && callbacks.onArchive && !board.archive.pending(card.id) ? () => callbacks.onArchive?.(card.id) : undefined,
     filters: callbacks.onFilter && callbacks.filterState ? { state: callbacks.filterState(card), select: (by) => callbacks.onFilter?.(card, by) } : undefined,
   }} />;
@@ -332,14 +334,18 @@ function SidebarCardMenu(props: { board: BoardController; card: TaskCard; theme:
 export function useDetailReads(board: BoardController, card: TaskCard | undefined) {
   const subagent = card?.subagent ? card : undefined;
   const agent = card && !card.subagent ? card : undefined;
-  const shown = agent !== undefined;
-  const todo = useTodoSummary(board.paseo, agent?.id ?? "", shown && board.visible);
-  const firstPrompt = useFirstPrompt(board.paseo, agent?.id ?? "", shown);
-  const live = board.visible && agent !== undefined && turnRunning(agent) && agent.closed !== true;
-  const lastMessage = useLastMessage(board.paseo, agent?.id ?? "", agent ? lastMessageVersion(agent) : "", shown, live);
+  // Another machine's card reads that machine's conversation; a disconnected machine's is not read.
+  const api = cardApi(board.paseo, agent);
+  const shown = agent !== undefined && api !== null;
+  const timeline = api ?? board.paseo;
+  const todo = useTodoSummary(timeline, agent?.id ?? "", shown && board.visible);
+  const firstPrompt = useFirstPrompt(timeline, agent?.id ?? "", shown);
+  const live = board.visible && shown && turnRunning(agent) && agent.closed !== true;
+  const lastMessage = useLastMessage(timeline, agent?.id ?? "", agent ? lastMessageVersion(agent) : "", shown, live);
   const replyEpoch = lastMessage.prompt.state === "ready" ? lastMessage.prompt.position?.epoch : undefined;
-  const humanMessage = useLastHumanMessage(board.paseo, agent?.id ?? "", agent ? `${lastHumanMessageVersion(agent)}|${replyEpoch ?? ""}` : "", shown);
-  const sessionTokens = useSessionTokens(agent?.id ?? "", agent !== undefined && turnRunning(agent) && agent.closed !== true);
+  const humanMessage = useLastHumanMessage(timeline, agent?.id ?? "", agent ? `${lastHumanMessageVersion(agent)}|${replyEpoch ?? ""}` : "", shown);
+  // This machine's plugin server counts the running tokens, so only this machine's cards have them.
+  const sessionTokens = useSessionTokens(agent?.id ?? "", agent !== undefined && !agent.host && turnRunning(agent) && agent.closed !== true);
   const subagentReads = useSubagentTimeline(
     {
       id: subagent?.id ?? "",
@@ -350,7 +356,7 @@ export function useDetailReads(board: BoardController, card: TaskCard | undefine
     subagent !== undefined,
   );
   const asking = agent?.lane === "needs_input" && agent.permission?.kind === "question" ? agent.permission : null;
-  const questionRead = useQuestionContext(board.paseo, agent?.id ?? "", asking);
+  const questionRead = useQuestionContext(shown ? timeline : undefined, agent?.id ?? "", asking);
   const questionContext = asking && detailsShowNote(questionRead.context, lastMessage.prompt) ? questionRead : null;
   return subagent ? { ...subagentReads, humanMessage: null, sessionTokens: null, questionContext: null, todo: null } : { firstPrompt, humanMessage, lastMessage, sessionTokens, questionContext, todo };
 }

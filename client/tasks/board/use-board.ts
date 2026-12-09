@@ -11,6 +11,7 @@ import { DEFAULT_TASKS_SETTINGS, TASKS_SETTINGS, effectiveCard, type CardSetting
 import { permissionButtons, respondToPermission, useArchiveControl, useReadControl, useStopControl, useUnarchiveControl, useUnreadControl, type ArchiveControl, type PermissionButton, type ReadControl, type StopControl, type UnarchiveControl, type UnreadControl } from "../actions";
 import type { CardCallbacks, TaskClock } from "../cards";
 import { filterLanes, openedTask, setTasksArchivedLane, useTasks, withSubagentCards, type TasksHandle } from "../data";
+import { cardApi, mergeHostTasks, useOtherHostTasks } from "../data/other-hosts";
 import { useSearchFirstPrompts, retrySearchPrompt, type SearchCoverageControl } from "../data/search-first-prompts";
 import { useSearchConversations } from "../data/search-conversations";
 import { useTasksLanguage, type TasksLanguage } from "../i18n";
@@ -314,7 +315,9 @@ export function useBoard(
   // After a reconnect the last cards stand in until the store is ready.
   const visible = useBoardVisible(rootRef, compact);
   const availability = useTaskAvailability(useCarriedTasks(hostId, options, useTasks(paseo, options, lingerBoard)), visible, hostId);
-  const tasks = availability.tasks;
+  // Other machines' cards join after the availability check against this machine's plugin server, which does not know their agents.
+  const otherHostBoards = useOtherHostTasks(hostId, options, settings.board.otherHosts);
+  const tasks = useMemo(() => mergeHostTasks(availability.tasks, otherHostBoards), [availability.tasks, otherHostBoards]);
   const searchHistoryLoading = useSearchHistory(tasks, filters.query, visible, searchCancelled);
   useEffect(() => {
     if (tasks.error) toast.error(tasks.error);
@@ -368,7 +371,11 @@ export function useBoard(
   // Unarchive runs through the same CLI as Stop.
   const verifyUnarchive = useCallback((agentId: string) => latest.current.tasks.refreshParent(agentId), []);
   const unarchive = useUnarchiveControl({ available: stop.available, verify: verifyUnarchive, toast });
-  const archive = useArchiveControl({ paseo, toast });
+  const archiveApiFor = useCallback((agentId: string) => {
+    const card = latest.current.tasks.byId.get(agentId);
+    return card?.host ? cardApi(latest.current.paseo, card) : undefined;
+  }, []);
+  const archive = useArchiveControl({ paseo, toast, apiFor: archiveApiFor });
   const titleUpdates = useTitleUpdateControl(paseo);
   // Follow automatic titles while their source tasks are running.
   const titleSettings = useSettings(TITLE_GENERATION_SETTINGS);
@@ -535,6 +542,11 @@ export function useBoard(
     }
     const navigation = latest.current.props.navigation;
     if (!navigation) return;
+    if (card?.host) {
+      // Another machine's tab opens on that machine. The read record belongs to this machine's plugin server, so none is kept.
+      navigation.openAgent({ agentId, serverId: card.host.id });
+      return;
+    }
     navigation.openAgent({ agentId });
     // Opened is seen: a task marked unread does not stay in review.
     openedTask(latest.current.paseo, agentId);
@@ -547,6 +559,22 @@ export function useBoard(
     const current = latest.current;
     await submitQuestion(current.paseo, state, current.language, (id) => latest.current.paseo === current.paseo ? latest.current.tasks.byId.get(id) : undefined, (id) => current.availability.check(id, "permission"));
   }, []);
+  // Another machine card's permission request goes to that machine's Paseo. The question dialog is bound to this machine, so its tab opens instead.
+  const answerOnOtherHost = useCallback((card: TaskCard, button: PermissionButton) => {
+    const requestId = card.permission?.requestId;
+    if (button.kind !== "respond" || !requestId) {
+      open(card.id);
+      return;
+    }
+    const api = cardApi(latest.current.paseo, card);
+    if (!api) {
+      latest.current.toast.error(latest.current.strings.otherHosts.disconnected(card.host?.label ?? ""));
+      return;
+    }
+    void respondToPermission(api, card.id, button, requestId).catch((error: unknown) =>
+      latest.current.toast.error(latest.current.strings.answerFailed(errorText(error))),
+    );
+  }, [open]);
   const stopAvailable = stop.available;
   const readAvailable = read.available;
   const unarchiveAvailable = unarchive.available;
@@ -578,8 +606,23 @@ export function useBoard(
       // A file the plugin keeps: not gated on the daemon, and not a blocked write.
       onUnread: (card) => latest.current.unread.press(card),
       onUnarchive: unarchiveAvailable ? (agentId) => write(agentId, "unarchive", () => latest.current.unarchive.press(agentId)) : undefined,
-      onArchive: (agentId, scope) => write(agentId, "archive", () => latest.current.archive.press(agentId, scope)),
+      onArchive: (agentId, scope) => {
+        const card = cardById(agentId);
+        if (!card?.host) {
+          write(agentId, "archive", () => latest.current.archive.press(agentId, scope));
+          return;
+        }
+        if (!cardApi(latest.current.paseo, card)) {
+          latest.current.toast.error(latest.current.strings.otherHosts.disconnected(card.host.label));
+          return;
+        }
+        latest.current.archive.press(agentId, scope);
+      },
       onPermission: (card, button) => {
+        if (card.host) {
+          answerOnOtherHost(card, button);
+          return;
+        }
         if (button.kind === "question") {
           const current = cardById(card.id);
           if (current) questionDialog.open(current);
@@ -601,7 +644,7 @@ export function useBoard(
       onFilter: (card, by) => setParams((current) => filterToCard(current, card, latest.current.tasks.workspaces, by)),
       filterState: (card) => cardFilterState(paramsRef.current, card, latest.current.tasks.workspaces),
     }),
-    [hasNavigation, stopAvailable, readAvailable, unarchiveAvailable, open, handlers, setParams, titleUpdates, write, cardById, conversations.status, questionDialog],
+    [hasNavigation, stopAvailable, readAvailable, unarchiveAvailable, open, handlers, setParams, titleUpdates, write, cardById, conversations.status, questionDialog, answerOnOtherHost],
   );
 
   const guardedRead = useMemo(() => ({

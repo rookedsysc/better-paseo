@@ -24,7 +24,7 @@ import { CardHints, hintProps, tipProps, type CardHintTexts } from "./card-hints
 import { useTime, type TaskClock, type TimeSource } from "./clock";
 import { ContextRing, contextRingTone, formatSessionCost, formatTokenCount } from "./context-ring";
 import { CONTEXT_RING_BITMAPS } from "./context-ring-bitmaps";
-import { agentPillColors, BrandMark, branchPillColors, neutralPillColors, type AgentPillColors } from "./brand-mark";
+import { agentPillColors, BrandMark, branchPillColors, hostPillColors, neutralPillColors, type AgentPillColors } from "./brand-mark";
 import { THINKING_ICON } from "./mode-icons";
 import { subagentFacts } from "../subagent-type";
 import { identityColor, ProjectIcon, projectViewKey } from "./project-icon";
@@ -584,14 +584,21 @@ function ErrorDismissButton(props: { label: string; size: number; iconSize: numb
 
 // --- The card -----------------------------------------------------------------
 
+/** A disconnected machine's card shows how it last looked, greyed out. */
+const OFFLINE_CARD_STYLE: ViewStyle = { opacity: 0.55 };
+
 function TaskCardViewImpl(given: TaskCardViewProps) {
   const home = useHomeDirectory();
   // An archived task has no Open, here or on its subtasks: Paseo would show another tab.
   // A provider subagent's card is read-only: no Stop, Mark read or Archive. It
   // shows its details as any card; Open opens its parent's tab (the board's `onOpen`).
+  // Another machine's card takes no action that goes through this machine's plugin server; a disconnected one takes no Archive or permission answer either.
+  const otherHost = given.card.host;
   const props = given.card.subagent
     ? { ...given, onStop: undefined, onRead: undefined, onUnread: undefined, onArchive: undefined, onUnarchive: undefined, onPermission: undefined }
-    : opensInPaseo(given.card) ? given : { ...given, onOpen: undefined };
+    : otherHost
+      ? { ...given, onStop: undefined, onRead: undefined, onUnread: undefined, onUnarchive: undefined, ...(otherHost.offline ? { onArchive: undefined, onPermission: undefined } : null) }
+      : opensInPaseo(given.card) ? given : { ...given, onOpen: undefined };
   const { card, fields, compact, theme } = props;
   const scale = useTasksFontScale();
   const fontScale = useWindowDimensions().fontScale;
@@ -1153,6 +1160,21 @@ function TaskCardViewImpl(given: TaskCardViewProps) {
           <GitStatus git={location.git} tokens={tokens} size={m.pillText} line={m.pillLine} />
         ) : null}
       </Pill>,
+    );
+  }
+  if (card.host) {
+    const host = card.host;
+    pills.push(
+      // Another machine's task: the machine's name in its own hue; a disconnected one leads with Unplug.
+      <Pill
+        key="host"
+        {...pill}
+        testID="pill-host"
+        solid={hostPillColors(tokens, host.id)}
+        icon={host.offline ? "Unplug" : "Server"}
+        label={host.label}
+        hint={hint("host", () => (host.offline ? strings.otherHostOffline(host.label) : strings.otherHostCard(host.label)))}
+      />,
     );
   }
   if (layout.path) {
@@ -1780,7 +1802,7 @@ function TaskCardViewImpl(given: TaskCardViewProps) {
         delayLongPress={LONG_PRESS_MS}
         ref={rootRef}
         {...(WEB ? null : hoverProps)}
-        style={rootStyle}
+        style={card.host?.offline ? [rootStyle, OFFLINE_CARD_STYLE] : rootStyle}
         testID={`task-card-${card.id}`}
       >
         {scheduled ? (
